@@ -14,7 +14,7 @@ const client = new MongoClient(process.env.MONGODB_URI);
 let booksCollection;
 let borrowsCollection;
 
-// database connect
+// Connect to MongoDB
 async function connectToMongoDB() {
   try {
     if (!booksCollection || !borrowsCollection) {
@@ -31,7 +31,7 @@ async function connectToMongoDB() {
   }
 }
 
-// মিডলওয়্যার: প্রতিটি রিকোয়েস্টের আগে ডাটাবেস কানেকশন নিশ্চিত করে
+// Ensure database connection before every request
 app.use(async (req, res, next) => {
   try {
     await connectToMongoDB();
@@ -41,26 +41,52 @@ app.use(async (req, res, next) => {
   }
 });
 
-// ---------------- All Route here ----------------
+// ---------------- All Routes ----------------
 
 app.get("/", (req, res) => {
   res.send("BookNook Server is running!");
 });
 
+// 1. Get all books
 app.get("/books", async (req, res) => {
-  const result = await booksCollection.find().toArray();
-  res.send(result);
+  try {
+    const result = await booksCollection.find().toArray();
+    res.send(result);
+  } catch (error) {
+    res.status(500).json({ error: "Failed to fetch books" });
+  }
 });
 
-// 1. Add a New Book 
+// 2. Get single book details by ID
+app.get("/books/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid book ID" });
+    }
 
+    const book = await booksCollection.findOne({ _id: new ObjectId(id) });
+    if (!book) {
+      return res.status(404).json({ message: "Book not found" });
+    }
+
+    res.send(book);
+  } catch (error) {
+    console.error("Error fetching book details:", error);
+    res.status(500).json({ message: "Failed to fetch book details" });
+  }
+});
+
+// 3. Add a new book
 app.post("/books", async (req, res) => {
   try {
     const bookData = req.body;
+    const copies = Number(bookData.totalCopies) || 1;
 
     const newBook = {
       ...bookData,
-      totalCopies: Number(bookData.totalCopies) || 1,
+      totalCopies: copies,
+      availableCopies: copies,
       createdAt: new Date(),
     };
 
@@ -71,7 +97,6 @@ app.post("/books", async (req, res) => {
     res.status(500).json({ error: "Failed to add book" });
   }
 });
-
 
 app.listen(port, () => {
   console.log(`BookNook server listening on port ${port}`);
