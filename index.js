@@ -13,18 +13,20 @@ const client = new MongoClient(process.env.MONGODB_URI);
 
 let booksCollection;
 let borrowsCollection;
+let usersCollection;
 
 // Connect to MongoDB
 async function connectToMongoDB() {
   try {
-    if (!booksCollection || !borrowsCollection) {
+    if (!booksCollection || !borrowsCollection || !usersCollection) {
       await client.connect();
       console.log("You successfully connected to MongoDB!");
       const db = client.db("bookNookDB");
       booksCollection = db.collection("books");
       borrowsCollection = db.collection("borrows");
+      usersCollection = db.collection("users");
     }
-    return { booksCollection, borrowsCollection };
+    return { booksCollection, borrowsCollection, usersCollection };
   } catch (err) {
     console.error("MongoDB Connection Error:", err);
     throw err;
@@ -45,6 +47,25 @@ app.use(async (req, res, next) => {
 
 app.get("/", (req, res) => {
   res.send("BookNook Server is running!");
+});
+
+// Save or update user on Register / Google Login (Optional)
+app.post("/users", async (req, res) => {
+  try {
+    const user = req.body;
+    const existingUser = await usersCollection.findOne({ email: user.email });
+    if (existingUser) {
+      return res.send({ message: "User already exists", insertedId: null });
+    }
+    const result = await usersCollection.insertOne({
+      ...user,
+      role: "member",
+      createdAt: new Date(),
+    });
+    res.status(201).send(result);
+  } catch (error) {
+    res.status(500).json({ error: "Failed to save user" });
+  }
 });
 
 // 1. Get all books
