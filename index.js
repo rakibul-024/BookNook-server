@@ -49,7 +49,7 @@ app.get("/", (req, res) => {
   res.send("BookNook Server is running!");
 });
 
-// Save or update user on Register / Google Login (Optional)
+// Save or update user on Register / Google Login 
 app.post("/users", async (req, res) => {
   try {
     const user = req.body;
@@ -116,6 +116,65 @@ app.post("/books", async (req, res) => {
   } catch (error) {
     console.error("Error adding book:", error);
     res.status(500).json({ error: "Failed to add book" });
+  }
+});
+
+
+// 4. Borrow a book & decrease available copies
+app.post("/borrows", async (req, res) => {
+  try {
+    const borrowData = req.body;
+    if (!ObjectId.isValid(borrowData.bookId)) {
+      return res.status(400).json({ message: "Invalid book ID" });
+    }
+
+    const bookObjectId = new ObjectId(borrowData.bookId);
+    const book = await booksCollection.findOne({ _id: bookObjectId });
+
+    if (!book) {
+      return res.status(404).json({ message: "Book not found" });
+    }
+
+    const currentCopies =
+      book.availableCopies !== undefined
+        ? Number(book.availableCopies)
+        : Number(book.totalCopies ?? 0);
+
+    if (currentCopies <= 0) {
+      return res.status(400).json({ message: "No copies available right now" });
+    }
+
+    // Prevent duplicate active borrow by same user
+    const alreadyBorrowed = await borrowsCollection.findOne({
+      bookId: borrowData.bookId,
+      borrowerEmail: borrowData.borrowerEmail,
+      status: "borrowed",
+    });
+
+    if (alreadyBorrowed) {
+      return res
+        .status(400)
+        .json({ message: "You have already borrowed this book." });
+    }
+
+    // Save borrow record
+    const newBorrow = {
+      ...borrowData,
+      borrowedAt: new Date(),
+      status: "borrowed",
+    };
+    const result = await borrowsCollection.insertOne(newBorrow);
+
+    // Decrease availableCopies by 1
+    await booksCollection.updateOne(
+      { _id: bookObjectId },
+      { $set: { availableCopies: currentCopies - 1 } }
+    );
+
+    res.status(201).send(result);
+  } catch (error) {
+    console.error("Error borrowing book:", error);
+    res.status(500).json({ message: "Failed to borrow book" });
   }
 });
 
