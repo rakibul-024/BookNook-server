@@ -178,6 +178,75 @@ app.post("/borrows", async (req, res) => {
   }
 });
 
+// 5. Get borrowed books by user email
+app.get("/borrows", async (req, res) => {
+  try {
+    const { email } = req.query;
+    if (!email) {
+      return res.status(400).json({ message: "Email query is required" });
+    }
+
+    const result = await borrowsCollection
+      .find({ borrowerEmail: email })
+      .sort({ borrowedAt: -1 })
+      .toArray();
+
+    res.send(result);
+  } catch (error) {
+    console.error("Error fetching borrows:", error);
+    res.status(500).json({ message: "Failed to fetch borrowed books" });
+  }
+});
+
+// 6. Return a borrowed book & increase availableCopies by 1
+app.patch("/borrows/return/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid borrow ID" });
+    }
+
+    const borrowRecord = await borrowsCollection.findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!borrowRecord) {
+      return res.status(404).json({ message: "Borrow record not found" });
+    }
+
+    if (borrowRecord.status === "returned") {
+      return res.status(400).json({ message: "Book is already returned" });
+    }
+
+    // Mark borrow record as returned
+    const result = await borrowsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { status: "returned", returnedAt: new Date() } }
+    );
+
+    // Increase availableCopies in books collection
+    if (ObjectId.isValid(borrowRecord.bookId)) {
+      await booksCollection.updateOne(
+        { _id: new ObjectId(borrowRecord.bookId) },
+        { $inc: { availableCopies: 1 } }
+      );
+    }
+
+    res.send(result);
+  } catch (error) {
+    console.error("Error returning book:", error);
+    res.status(500).json({ message: "Failed to return book" });
+  }
+});
+
+
+
+
+
+
+
+
+
 app.listen(port, () => {
   console.log(`BookNook server listening on port ${port}`);
 });
