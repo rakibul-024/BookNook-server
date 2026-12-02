@@ -39,6 +39,7 @@ const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
 
+// JWT authentication starts here: extract and verify the Bearer token on protected routes.
 const verifyToken = route(async (req, res, next) => {
   const match = req.headers.authorization?.match(/^Bearer\s+(.+)$/i);
   if (!match) fail(401, "Unauthorized.");
