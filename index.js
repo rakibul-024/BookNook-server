@@ -5,7 +5,6 @@ import { MongoClient, ObjectId } from "mongodb";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
-const port = process.env.PORT || 8000;
 const clientUrl = process.env.CLIENT_URL;
 
 if (!process.env.MONGODB_URI || !clientUrl) {
@@ -282,4 +281,4 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(port, () => console.log(`BookNook server listening on ${port}`));
+export default app;
